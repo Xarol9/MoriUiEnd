@@ -1,0 +1,9 @@
+[package]
+name = "morivis-core"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "Core foundation of Morivis UI Engine."
+
+[lib]
+path = "src/lib.rs"
