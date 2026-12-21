@@ -1,0 +1,15 @@
+[package]
+name = "morivis-document"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+description = "UI document model for Morivis UI Engine."
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+uuid = { version = "1", features = ["v4", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["unbounded_depth"] }
+serde_stacker = "0.1"
