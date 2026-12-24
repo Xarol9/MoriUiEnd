@@ -370,3 +370,50 @@ fn validator_allows_custom_json_depth_at_limit() {
 
     assert!(!has_code(&document, ValidationCode::PropertyDepthExceeded));
 }
+
+#[test]
+fn validator_handles_large_branching_shared_definition_graph() {
+    let mut document = Document::new("Branching Shared Definition Graph");
+
+    // Every definition in a layer references both definitions in the next
+    // layer. This creates exponentially many possible paths but only a
+    // linear number of graph nodes and edges.
+    const LAYERS: usize = 32;
+
+    let ids: Vec<Vec<_>> = (0..LAYERS)
+        .map(|_| vec![ComponentDefinitionId::new(), ComponentDefinitionId::new()])
+        .collect();
+
+    for layer in 0..LAYERS {
+        for branch in 0..2 {
+            let root = if layer + 1 < LAYERS {
+                let mut root = ComponentNode::from_definition(ids[layer + 1][0]);
+                root.add_child(ComponentNode::from_definition(ids[layer + 1][1]));
+                root
+            } else {
+                ComponentNode::new("leaf")
+            };
+
+            document.shared_components.insert(
+                ids[layer][branch],
+                ComponentDefinition {
+                    id: ids[layer][branch],
+                    name: format!("Layer {layer}, branch {branch}"),
+                    root,
+                },
+            );
+        }
+    }
+
+    let report = validate_document(&document);
+
+    assert!(
+        !report
+            .issues
+            .iter()
+            .any(|issue| { issue.code == ValidationCode::SharedDefinitionDepthExceeded }),
+        "{:#?}",
+        report.issues
+    );
+    assert!(report.is_valid(), "{:#?}", report.issues);
+}

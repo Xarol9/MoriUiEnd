@@ -198,13 +198,27 @@ impl DocumentLifecycle {
         changed: bool,
         persisted: bool,
     ) -> Result<(), &'static str> {
-        self.take_operation(OperationKind::Migrating)?;
+        let operation = self.operation.ok_or("No active operation")?;
 
-        if changed {
-            self.revision = self
-                .revision
-                .checked_add(1)
-                .ok_or("Document revision counter overflow")?;
+        if operation.kind != OperationKind::Migrating {
+            return Err("A different operation is active");
+        }
+
+        // Validate the revision before consuming the active operation.
+        let next_revision = if changed {
+            Some(
+                self.revision
+                    .checked_add(1)
+                    .ok_or("Document revision counter overflow")?,
+            )
+        } else {
+            None
+        };
+
+        self.operation = None;
+
+        if let Some(revision) = next_revision {
+            self.revision = revision;
         }
 
         if persisted {
@@ -234,6 +248,8 @@ impl DocumentLifecycle {
             .failed_from
             .take()
             .ok_or("Missing previous lifecycle state")?;
+
+        self.update_stable_state();
         Ok(())
     }
 
@@ -275,5 +291,30 @@ impl DocumentLifecycle {
         } else {
             LifecycleState::Clean
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn migration_revision_overflow_preserves_active_operation() {
+        let mut lifecycle = DocumentLifecycle::new();
+
+        lifecycle.revision = u64::MAX;
+        lifecycle.state = LifecycleState::Modified;
+
+        lifecycle.begin_migrating().unwrap();
+
+        assert!(lifecycle.complete_migrating(true, false).is_err());
+
+        assert_eq!(lifecycle.state(), LifecycleState::Migrating);
+        assert!(lifecycle.operation.is_some());
+
+        lifecycle.complete_migrating(false, false).unwrap();
+
+        assert_eq!(lifecycle.state(), LifecycleState::Modified);
+        assert_eq!(lifecycle.revision(), u64::MAX);
     }
 }

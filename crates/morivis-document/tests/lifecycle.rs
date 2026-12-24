@@ -130,3 +130,45 @@ fn invalid_operation_transition_is_rejected() {
     assert!(lifecycle.complete_saving().is_err());
     assert_eq!(lifecycle.state(), LifecycleState::Clean);
 }
+
+#[test]
+fn failed_saving_restores_modified_state_after_edit() {
+    let mut lifecycle = DocumentLifecycle::new();
+
+    lifecycle.mark_modified().unwrap();
+    lifecycle.begin_saving().unwrap();
+    lifecycle.mark_modified().unwrap();
+
+    lifecycle.fail_operation().unwrap();
+    lifecycle.recover_from_error().unwrap();
+
+    assert_eq!(lifecycle.state(), LifecycleState::Modified);
+    assert_eq!(lifecycle.revision(), 2);
+    assert_eq!(lifecycle.saved_revision(), 0);
+    assert!(lifecycle.is_modified());
+}
+
+#[test]
+fn failed_saving_without_edits_restores_previous_stable_state() {
+    let mut lifecycle = DocumentLifecycle::new();
+
+    lifecycle.begin_saving().unwrap();
+    lifecycle.fail_operation().unwrap();
+    lifecycle.recover_from_error().unwrap();
+
+    assert_eq!(lifecycle.state(), LifecycleState::Clean);
+    assert!(!lifecycle.is_modified());
+}
+
+#[test]
+fn failed_autosaving_restores_modified_state() {
+    let mut lifecycle = DocumentLifecycle::new();
+
+    lifecycle.mark_modified().unwrap();
+    lifecycle.begin_autosaving().unwrap();
+    lifecycle.fail_operation().unwrap();
+    lifecycle.recover_from_error().unwrap();
+
+    assert_eq!(lifecycle.state(), LifecycleState::Modified);
+    assert!(lifecycle.is_modified());
+}

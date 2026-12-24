@@ -103,6 +103,7 @@ impl Document {
     /// Adds a shared component definition.
     ///
     /// Rejects definitions whose identifiers already exist.
+    #[allow(clippy::result_large_err)]
     pub fn add_component_definition(
         &mut self,
         definition: ComponentDefinition,

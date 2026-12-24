@@ -137,14 +137,20 @@ Preview and final application execution should not use different implementations
 
 ### 3.11 Editor Integration
 
-The editor is planned to support multiple synchronized workflows:
+MUE is intended to support multiple external code editors through dedicated integrations.
 
-- Visual Mode.
-- Code Mode.
-- Split Mode.
-- Custom Workspace.
+Planned capabilities include:
 
-All editing modes should modify the same UI Document Model rather than maintaining separate representations.
+- MORUI syntax highlighting.
+- Code editing and language support.
+- Diagnostics and validation.
+- Code completion and navigation.
+- Build and run commands.
+- Preview integration.
+
+Visual programming and graphical interface construction are planned for MUEA, a separate graphical application built using MUE.
+
+All integrations should use the same underlying MORUI language tooling and UI Document Model.
 
 ### 3.12 Build and Export System
 

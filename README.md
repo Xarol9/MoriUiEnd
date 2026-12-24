@@ -1,119 +1,285 @@
-# Morivis UI Engine
+# Morivis UI Engine (MUE)
 
-**Codename:** MoriUiEnd
+**A Rust-based UI engine and development toolchain for building native desktop applications.**
 
-Morivis UI Engine is an open-source UI engine written primarily in Rust. Its goal is to make desktop application interface development more accessible through a human-readable UI description language, reusable components, visual editing, and native application execution.
+Morivis UI Engine (MUE) is an experimental project focused on making desktop application development more accessible through a human-readable UI description language, reusable components, and an extensible Rust-based architecture.
 
-The project is designed for both developers who prefer writing code and creators who prefer visual tools.
+The long-term goal is to provide developers with the freedom to build application interfaces using code, editor integrations, and a shared development toolchain.
 
-> **Project status:** Early development. Architecture, syntax, and feature specifications are still evolving.
+> **Project status:** Early development. The Document Model and its persistence infrastructure are implemented. The `.morui` language, compiler pipeline, rendering system, and editor integrations are under development or planning.
+
+---
 
 ## Vision
 
-The goal of Morivis UI Engine is to provide an environment where users can design, build, preview, and export application interfaces without being locked into a single development workflow.
+MUE aims to provide a common foundation for designing, building, previewing, and running native desktop applications.
 
-The engine aims to combine:
+The project is built around several ideas:
 
 - A declarative UI description language (`.morui`).
-- A reusable UI component system.
-- Custom components written in Rust.
-- Visual and code-based editing.
-- Live preview and hot reload.
-- Native standalone application builds.
-- An extensible architecture for future functionality.
+- A reusable and extensible component system.
+- Custom components and application logic written in Rust.
+- Editor integrations for different development environments.
+- Preview and application build tooling.
+- Documentation designed for both developers and AI-assisted workflows.
 
-## Core Principles
+## Project Components
 
-1. **Open Source** — development is public, and the project is intended to be free to use.
-2. **Human-readable** — UI descriptions should be understandable without requiring extensive programming knowledge.
-3. **AI-friendly** — syntax and project documentation should be structured and predictable enough for AI-assisted development.
-4. **Extensible** — developers should be able to create and integrate custom components.
-5. **Developer freedom** — users should be able to choose their preferred editing workflow.
-6. **Native execution** — generated applications should not require a separately installed Morivis Runtime.
+MUE is the engine and toolchain. It is separate from **Morivis UI Engine Applications (MUEA)**, which is a planned graphical application built using MUE.
 
-*The project license has not yet been selected.*
+| Project | Purpose |
+|---|---|
+| **MUE** | Core engine, document model, language tooling, compiler, and editor integrations. |
+| **MUEA** | A graphical application for creating applications with visual and code-based workflows. |
+
+Visual programming is planned for MUEA, not for the editor plugins.
+
+MUE integrations are intended to provide code editing, language support, diagnostics, build/run tooling, and application preview.
+
+## Current Implementation
+
+The following functionality has already been implemented in the Rust workspace.
+
+### Document Model
+
+The `morivis-document` crate provides the foundation for representing UI projects.
+
+Implemented capabilities include:
+
+- Document and page management.
+- Component nodes and shared component definitions.
+- Component instances and reusable definitions.
+- Resources and styles.
+- Document and page settings.
+- UUID-based identifiers.
+- Component resolution.
+- Structural and integrity validation.
+
+The Document Model is independent of the eventual `.morui` source syntax.
+
+### Validation
+
+The validation system checks document integrity and structural constraints.
+
+It includes:
+
+- Component tree depth limits.
+- Shared component reference validation.
+- Recursive definition expansion limits.
+- Property depth limits.
+- Validation reports with structured errors.
+
+### Loading and Saving
+
+The document persistence infrastructure includes:
+
+- Loading from paths, byte buffers, and readers.
+- File size and JSON depth limits.
+- Document validation during loading.
+- Atomic file saving.
+- Validation before a loaded document is returned.
+- Failed loads do not return partially loaded documents.
+- Explicit handling of uncertain durability after a committed save.
+
+### Document Lifecycle
+
+The lifecycle system tracks document state and revisions.
+
+Supported states include:
+
+- Clean
+- Modified
+- Loading
+- Saving
+- Autosaving
+- Recovering
+- Migrating
+- Error
+
+### Backup and Recovery
+
+The persistence infrastructure also includes:
+
+- Document backup creation and discovery.
+- Backup validation and restoration.
+- Autosave snapshot creation.
+- Configurable snapshot retention.
+- Startup recovery discovery.
+- Backup restoration after validation.
+- Recovery reports for valid and rejected candidates.
+
+These features establish a foundation for reliable document editing and recovery.
 
 ## Planned Features
 
-### UI Description Language
+### `.morui` Language
 
-The `.morui` format will describe application interfaces using a simplified, readable syntax.
+A human-readable declarative language for describing application interfaces.
+
+Planned language tooling:
+
+- Lexer.
+- Parser.
+- Syntax validation.
+- Document Model integration.
+- Compiler pipeline.
+- Editor language support.
 
 ### Component System
 
 The planned component ecosystem includes:
 
-- Core Components.
-- Custom Components written in Rust.
-- Community Components.
+- Built-in components.
+- Custom components written in Rust.
+- Reusable shared components.
+- Community-created components.
 
-### Editor
+### Developer Tooling
 
-The planned development environment will support:
+The planned toolchain includes:
 
-- Visual Mode — drag-and-drop interface construction.
-- Code Mode — direct `.morui` editing.
-- Split Mode — synchronized visual and code editing.
-- Custom Workspace — user-arranged panels and tools.
+- Command-line interface.
+- Project creation.
+- Build and run commands.
+- Language Server Protocol (LSP).
+- Diagnostics and code completion.
+- Editor integrations, starting with Visual Studio Code.
 
 ### Preview and Runtime
 
-- Embedded Preview.
-- Live Preview and Hot Reload.
+Planned capabilities:
+
+- Application preview.
+- Live preview and reload.
 - Responsive preview.
-- Separate application window.
-- Consistent rendering between preview and standalone execution.
+- Separate application windows.
+- Consistent behavior between preview and standalone execution.
 
-### Application Building
+### MUEA
 
-The engine aims to support building and exporting standalone applications with the necessary runtime components bundled.
+Morivis UI Engine Applications is planned as a graphical development environment built on top of MUE.
+
+Its intended capabilities include:
+
+- Visual interface construction.
+- Code editing.
+- Synchronized visual and code workflows.
+- Application templates.
+- Integrated preview.
+- Project management.
+
+MUEA and MUE will share the same underlying language and document infrastructure.
 
 ## Technology
 
-| Area | Planned Technology |
+| Area | Technology / Status |
 |---|---|
-| Core Engine | Rust |
-| UI Description | `.morui` |
-| Custom Logic | Rust |
-| Rendering | Under consideration |
-| Editor | Under development planning |
-| Build System | Cargo / Rust ecosystem |
+| Core development | Rust |
+| Workspace | Cargo |
+| Document serialization | JSON |
+| Document identifiers | UUID |
+| UI description language | `.morui` — planned |
+| Application logic | Rust |
+| Rendering backend | Under consideration |
+| Editor integration | LSP and editor-specific extensions — planned |
 
-Specific rendering APIs and additional technologies have not yet been finalized.
+The rendering backend and final application execution architecture have not yet been finalized.
 
 ## Repository Structure
 
 ```text
 MoriUiEnd/
 ├── Cargo.toml
+├── Cargo.lock
 ├── README.md
 ├── .gitignore
 ├── crates/
-│   └── morivis-core/
+│   ├── morivis-core/
+│   │   ├── Cargo.toml
+│   │   └── src/
+│   └── morivis-document/
 │       ├── Cargo.toml
-│       └── src/
-│           └── lib.rs
-├── docs/
-└── examples/
-```
+│       ├── src/
+│       │   ├── autosave/
+│       │   ├── backup/
+│       │   ├── loading/
+│       │   ├── recovery/
+│       │   ├── saving/
+│       │   ├── session/
+│       │   ├── validation/
+│       │   ├── component.rs
+│       │   ├── component_definition.rs
+│       │   ├── document.rs
+│       │   ├── ids.rs
+│       │   ├── lib.rs
+│       │   ├── lifecycle.rs
+│       │   ├── metadata.rs
+│       │   ├── page.rs
+│       │   ├── property.rs
+│       │   ├── resolver.rs
+│       │   ├── resource.rs
+│       │   ├── settings.rs
+│       │   └── style.rs
+│       └── tests/
+│           ├── document_autosave.rs
+│           ├── document_backups.rs
+│           ├── document_loading.rs
+│           ├── document_pages.rs
+│           ├── document_persistence.rs
+│           ├── document_restore.rs
+│           ├── document_saving.rs
+│           ├── document_serialization.rs
+│           ├── document_validation.rs
+│           ├── lifecycle.rs
+│           ├── resolver.rs
+│           ├── settings_resolver.rs
+│           ├── shared_components.rs
+│           └── startup_recovery.rs
+└── docs/
+    ├── ARCHITECTURE.md
+    └── MORUI_SYNTAX.md
+The repository structure will evolve as additional engine subsystems are implemented.
 
-This structure is an initial foundation and may evolve as the architecture develops.
+## Development Roadmap
+
+The current development direction:
+
+1. Complete and stabilize the Document Model and persistence APIs.
+2. Design the `.morui` language specification.
+3. Implement the Lexer and Parser.
+4. Integrate language processing with the Document Model.
+5. Develop the initial compiler and runtime foundations.
+6. Build the CLI and editor tooling.
+7. Develop application preview capabilities.
+8. Begin work on the graphical MUEA environment.
+
+The roadmap may change as the architecture develops.
 
 ## Development Status
 
-The project is in its initial development stage.
+MUE is in early development.
 
-The first public milestone is planned as an **Alpha release**, with an approximate target of March 2027.
+The current Rust workspace includes the core crate and the document infrastructure. The document subsystem has a growing automated test suite covering validation, lifecycle, loading, saving, backups, autosave, and recovery.
 
-Release notes will document implemented functionality, changes, and known limitations.
+The first public Alpha release is currently targeted for **March 2027**.
+
+This is an experimental development project. APIs and architecture may change before the first stable release.
 
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [MORUI Syntax](docs/MORUI_SYNTAX.md)
 
-Documentation will evolve alongside the implementation.
+Documentation will be expanded alongside implementation.
+
+## License
+
+The project license has not yet been selected.
 
 ## Repository
 
 GitHub: https://github.com/Xarol9/MoriUiEnd
+
+---
+
+**Morivis UI Engine — building a foundation for native desktop application development.**

@@ -103,14 +103,14 @@ fn validate_layout(
     report: &mut ValidationReport,
 ) {
     for (name, value) in [("width", layout.width), ("height", layout.height)] {
-        if let Some(value) = value {
-            if !value.is_finite() || value < 0.0 {
-                report.add_issue(
-                    ValidationCode::InvalidLayoutDimension,
-                    location.clone(),
-                    format!("Layout {name} must be finite and non-negative; received {value:?}."),
-                );
-            }
+        if let Some(value) = value
+            && (!value.is_finite() || value < 0.0)
+        {
+            report.add_issue(
+                ValidationCode::InvalidLayoutDimension,
+                location.clone(),
+                format!("Layout {name} must be finite and non-negative; received {value:?}."),
+            );
         }
     }
 }
@@ -399,20 +399,20 @@ fn validate_definition_references_in_tree(
     let mut stack = vec![(root, vec![root.id])];
 
     while let Some((component, path)) = stack.pop() {
-        if let crate::component::ComponentKind::Shared { definition_id } = &component.kind {
-            if !document.shared_components.contains_key(definition_id) {
-                report.add_issue(
-                    ValidationCode::MissingSharedDefinition,
-                    ValidationLocation::Component {
-                        scope: scope.clone(),
-                        component_path: path.clone(),
-                    },
-                    format!(
-                        "Component references missing shared definition: {:?}",
-                        definition_id
-                    ),
-                );
-            }
+        if let crate::component::ComponentKind::Shared { definition_id } = &component.kind
+            && !document.shared_components.contains_key(definition_id)
+        {
+            report.add_issue(
+                ValidationCode::MissingSharedDefinition,
+                ValidationLocation::Component {
+                    scope: scope.clone(),
+                    component_path: path.clone(),
+                },
+                format!(
+                    "Component references missing shared definition: {:?}",
+                    definition_id
+                ),
+            );
         }
 
         for child in component.children.iter().rev() {
@@ -438,10 +438,9 @@ fn validate_shared_definition_cycles(document: &Document, report: &mut Validatio
             if let crate::component::ComponentKind::Shared {
                 definition_id: dependency_id,
             } = &node.kind
+                && document.shared_components.contains_key(dependency_id)
             {
-                if document.shared_components.contains_key(dependency_id) {
-                    dependencies.insert(*dependency_id);
-                }
+                dependencies.insert(*dependency_id);
             }
 
             nodes.extend(node.children.iter());
@@ -567,8 +566,16 @@ fn validate_tree_depth(
 }
 
 /// Checks the maximum expansion depth of Shared Component Definitions.
+///
+/// The dependency graph is processed in reverse topological order.
+/// Each definition's longest expansion depth is calculated once, avoiding
+/// exponential enumeration of paths in branching DAGs.
+///
+/// Cyclic nodes and nodes depending on cycles are omitted here because
+/// cycles are reported separately by `validate_shared_definition_cycles`.
 fn validate_shared_definition_depth(document: &Document, report: &mut ValidationReport) {
     use crate::ids::ComponentDefinitionId;
+    use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
     // Build direct definition dependencies.
     let mut graph = BTreeMap::<ComponentDefinitionId, Vec<ComponentDefinitionId>>::new();
@@ -581,10 +588,9 @@ fn validate_shared_definition_depth(document: &Document, report: &mut Validation
             if let crate::component::ComponentKind::Shared {
                 definition_id: dependency_id,
             } = &node.kind
+                && document.shared_components.contains_key(dependency_id)
             {
-                if document.shared_components.contains_key(dependency_id) {
-                    dependencies.insert(*dependency_id);
-                }
+                dependencies.insert(*dependency_id);
             }
 
             nodes.extend(node.children.iter());
@@ -593,42 +599,75 @@ fn validate_shared_definition_depth(document: &Document, report: &mut Validation
         graph.insert(*definition_id, dependencies.into_iter().collect());
     }
 
-    // Explore simple dependency paths. A definition already present in the
-    // current path is a cycle, which is reported by the cycle validator.
-    // Stop that branch here rather than expanding it indefinitely.
-    for start in graph.keys().copied() {
-        let mut initial_path = BTreeSet::new();
-        initial_path.insert(start);
+    // For every node, count its unresolved dependencies.
+    // Also build the reverse edges: dependency -> definitions using it.
+    let mut remaining = BTreeMap::<ComponentDefinitionId, usize>::new();
+    let mut dependents = BTreeMap::<ComponentDefinitionId, Vec<ComponentDefinitionId>>::new();
 
-        let mut stack = vec![(start, 1usize, initial_path)];
+    for (definition_id, dependencies) in &graph {
+        remaining.insert(*definition_id, dependencies.len());
 
-        while let Some((current, depth, path)) = stack.pop() {
-            if depth > DEFAULT_MAX_COMPONENT_DEPTH {
-                report.add_issue(
-                    ValidationCode::SharedDefinitionDepthExceeded,
-                    ValidationLocation::SharedDefinition {
-                        definition_id: current,
-                    },
-                    format!(
-                        "Shared definition expansion depth exceeds the maximum of {} levels (starting at {:?}).",
-                        DEFAULT_MAX_COMPONENT_DEPTH,
-                        start
-                    ),
-                );
-                break;
-            }
+        for dependency in dependencies {
+            dependents
+                .entry(*dependency)
+                .or_default()
+                .push(*definition_id);
+        }
+    }
 
-            if let Some(dependencies) = graph.get(&current) {
-                for dependency in dependencies {
-                    if path.contains(dependency) {
-                        continue;
-                    }
+    // Definitions without dependencies have expansion depth 1.
+    let mut queue = VecDeque::new();
 
-                    let mut next_path = path.clone();
-                    next_path.insert(*dependency);
-                    stack.push((*dependency, depth + 1, next_path));
+    for (definition_id, count) in &remaining {
+        if *count == 0 {
+            queue.push_back(*definition_id);
+        }
+    }
+
+    let mut longest_depth = BTreeMap::<ComponentDefinitionId, usize>::new();
+
+    while let Some(dependency) = queue.pop_front() {
+        let dependency_depth = longest_depth.get(&dependency).copied().unwrap_or(1);
+
+        if let Some(parents) = dependents.get(&dependency) {
+            for parent in parents {
+                let candidate_depth = dependency_depth + 1;
+
+                longest_depth
+                    .entry(*parent)
+                    .and_modify(|depth| *depth = (*depth).max(candidate_depth))
+                    .or_insert(candidate_depth);
+
+                let unresolved = remaining
+                    .get_mut(parent)
+                    .expect("every dependency parent must exist in the graph");
+
+                *unresolved -= 1;
+
+                if *unresolved == 0 {
+                    queue.push_back(*parent);
                 }
             }
+        }
+
+        longest_depth.entry(dependency).or_insert(1);
+    }
+
+    // Nodes not processed by Kahn's algorithm belong to, or depend on,
+    // cyclic regions. The cycle validator reports those separately.
+    for (definition_id, depth) in longest_depth {
+        if depth > DEFAULT_MAX_COMPONENT_DEPTH {
+            report.add_issue(
+                ValidationCode::SharedDefinitionDepthExceeded,
+                ValidationLocation::SharedDefinition {
+                    definition_id,
+                },
+                format!(
+                    "Shared definition expansion depth exceeds the maximum of {} levels (starting at {:?}).",
+                    DEFAULT_MAX_COMPONENT_DEPTH,
+                    definition_id
+                ),
+            );
         }
     }
 }
